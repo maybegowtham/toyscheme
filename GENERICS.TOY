@@ -1,0 +1,17 @@
+
+(define (tagged tag object)
+    (cons tag object))
+
+(define (tag x)
+    (car x))
+
+(define (object x)
+    (cdr x))
+
+(define (bind-function signature)
+    
+)
+
+(define (dispatch signature)
+
+)

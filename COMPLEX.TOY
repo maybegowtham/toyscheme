@@ -31,7 +31,6 @@
 (define (angle-rect x)
     (arctan (/ (real-part-rect x) (imag-part-rect x))))
 
-
 (define (make-complex-polar magnitude angle)
     (tagged POLAR [magnitude angle]))
 
@@ -54,7 +53,7 @@
 ;; Generic layer
 (define (angle-complex x)
     (cond
-        ((rect? x) (angle-rect x)
+        ((rect? x) (angle-rect x))
         ((polar? x) (angle-polar x))))
 
 (define (real-part-complex x)
@@ -71,6 +70,16 @@
     (cond
         ((rect? x) (magnitude-rect x))
         ((polar? x) (magnitude-polar x))))
+
+(define-case (angle-complex x)
+    (if (rect? x) (imag-part-rect x)))
+
+(define-case (angle-complex x)
+    (if angle-comple)
+    (if (polar? x) (imag-part-polar x)))
+
+
+;; ====== ABSTRACTION CURTAIN ======
 
 (define (add-complex a b)
     (make-complex-rect 

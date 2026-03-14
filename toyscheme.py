@@ -16,6 +16,8 @@ from decimal import Decimal, getcontext
 from picture import open_picture, draw_line, close_picture
 from music import begin_music, play_sine_wave, end_music
 # Interpreter TODO
+# FIX tracer
+# TESTING SYSTEM
 # someway to neatly handle the conversion of scheme objects in python interface functions
 # make music realtime
 # music cache the waves and extend it if a larger wave needed
@@ -328,16 +330,37 @@ class Scheme:
                     if interpreter.evaluate(locals, test):
                         return interpreter.evaluate(locals, ['begin', *expr])
                 return schemeNil
+            case ['match', expr, *clauses]:
+                actual_expr = interpreter.evaluate(locals, expr)
+                for pattern, *expr in clauses:
+                    bindings = interpreter.deconstruct(locals, pattern, actual_expr)
+                    if bindings:
+                        return interpreter.evaluate(locals | bindings, ['begin', *expr])
+                return schemeNil
             case ['let', [*name_values], *body]:
                 return interpreter.evaluate(locals | dict([(name, interpreter.evaluate(locals, value)) for name, value in name_values]), ['begin', *body])
             case ['lambda', [*wildcards], *body]: return SchemeLambda(locals, wildcards, (), ['begin', *body]) # locals, wildcards, values, body
             case ['define', [function_name, *wildcards], *body]:
+                if function_name in (interpreter.globals if topLevel else locals):
+                    print(f"Double {function_name} detected!")
+                    return schemeNil
+                    # raise SyntaxError(f"Double {function_name} detected!")
                 (interpreter.globals if topLevel else locals)[function_name] = SchemeLambda(locals, wildcards, (), ['begin', *body])
                 return SchemeLambda(locals, wildcards, (), ['begin', *body])
             case ['define', name, value]:
+                if name in (interpreter.globals if topLevel else locals):
+                    print(f"Double {name} detected!")
+                    return schemeNil
                 evaluated_value = interpreter.evaluate(locals, value)
                 (interpreter.globals if topLevel else locals)[name] = evaluated_value
                 return evaluated_value
+            # case ['set', name, value]:
+            #     evaluated_value = interpreter.evaluate(locals, value)
+            #     evaluated_name = interpreter.evaluate(locals, name)
+            #     (interpreter.globals if topLevel else locals)[evaluated_name] = evaluated_value
+            #     return evaluated_value
+            # case ['extract', pattern, expr]:
+            #     return interpreter.extract(locals, pattern, interpreter.evaluate(locals, expr))
             case ['eval', code]:
                 def listify(xs):
                     match xs:
@@ -354,6 +377,22 @@ class Scheme:
                     raise SyntaxError(f"Cant apply something thats not a function")
         raise SyntaxError(f'Unknown Expression: {ast}')
     
+    def deconstruct(interpreter, locals, pattern, expression):
+        match pattern:
+            case name if isinstance(name, str):
+                return {name: expression}
+            case ['?', predicate, subpattern]:
+                if interpreter.evaluate(locals, predicate)(interpreter, expression) == schemeTrue:
+                    return interpreter.deconstruct(locals, subpattern, expression)
+            case ['cons', first_pattern, rest_pattern]:
+                if isinstance(expression, SchemeCons) :
+                    car_bindings = interpreter.deconstruct(locals, first_pattern, expression.car)
+                    cdr_bindings = interpreter.deconstruct(locals, rest_pattern, expression.cdr)
+                    if car_bindings or cdr_bindings:
+                        return car_bindings | cdr_bindings
+            case some_pattern if interpreter.evaluate(locals, some_pattern) == expression:
+                return {}
+
     def interpret(interpreter, code):
         try:
             return pipe(code, 
@@ -362,9 +401,9 @@ class Scheme:
                 lambda x: ['begin', *x],
                 partial(interpreter.evaluate, {}, topLevel=True))
         except Exception as e:
-            raise e
+            # raise e
             print(f"\033[31m{e}\033[0m")
-            return schemeNil
+            return 'ERROR'
 
     def repl(interpreter):
         result = interpreter.interpret(input("\033[33mλ \033[0m"))

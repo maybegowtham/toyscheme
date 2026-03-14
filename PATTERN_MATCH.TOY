@@ -1,8 +1,3 @@
-;; TODO
-;; TESTING SYSTEM
-;; algebraic + boolean simplifier
-;; differentiate
-
 (load LIST.TOY)
 (load FUNCTIONS.TOY)
 
@@ -113,12 +108,7 @@
         (define binds (deconstruct pattern expression))
         (if (= binds FAILED)
             expression
-            (begin
-                (define constructed (construct binds skeleton))
-                (print CONSTRUCTION) (print constructed)
-                (newline)
-                constructed
-            )))
+            (construct binds skeleton)))
     (if (cons? expression)
         (apply-rule rule
                 (cons (match-rule rule (car expression))
@@ -137,44 +127,130 @@
 (define simplify 
     (recursive-match
         '(   
-            ((* (? c) (+ (? a) (? b)))
-                (+ (* (: c) (: a)) (* (: c) (: b))))
-            
-            
-            ((+ (? x number?) (? y number?))
-                (: (+ x y)))
-            ((+ (? x (dot not number?)) (? c number?))
-                (+ (: c) (: x)))
-            ((+ 0 (? x))
-                (: x))
-
+            ; SUGAR OPERATORS
             ((- (? x))
                 (* (: x) -1))
             ((- (? x) (? y))
-                (* (: x) (- (: y))))
-            
-
-            ((* (? x number?) (? y number?))
-                (: (* x y)))
-            ((* (? x (dot not number?)) (? c number?))
-                (* (: c) (: x)))
-            ((* (? a number?) (* (? b number?) (? c)))
-                (* (: (* a b)) (: c)))
-            ((* 0 (? x))
-                0)
-            ((* 1 (? x))
-                (: x))
-
+                (+ (: x) (- (: y))))
             ((/ (? x))
                 (^ (: x) -1))
             ((/ (? x) (? y))
                 (* (: x) (/ (: y))))
             
+            ; FOLD CONSTANTS
+            ((+ (? x number?) (? y number?))
+                (: (+ x y)))
+            ((* (? x number?) (? y number?))
+                (: (* x y)))
+            ((^ (? x number?) (? y number?))
+                (: (^ x y)))
+            ((+ (? a number?) (+ (? b number?) (? c)))
+                (+ (: (+ a b)) (: c)))
+            ((* (? a number?) (* (? b number?) (? c)))
+                (* (: (* a b)) (: c)))
+            ((+ 0 (? x))
+                (: x))
+            ((* 0 (? x))
+                0)
+            ((* 1 (? x))
+                (: x))
+            ((^ 1 (? x))
+                1)
+            ((^ 0 (? x))
+                0)
+            ((^ (? x) 0)
+                1)
+            ((^ (? x) 1)
+                (: x))
 
+            ;; ===== CANONICAL FORM =====
+
+            ;; FLOAT NUMBERS
+            ((+ (? x (dot not number?)) (? c number?))
+                (+ (: c) (: x)))
+            ((+ (? a (dot not number?)) (+ (? b number?) (? c)))
+                (+ (: b) (+ (: a) (: c))))
+            ((* (? x (dot not number?)) (? c number?))
+                (* (: c) (: x)))
+            ((* (? a (dot not number?)) (* (? b number?) (? c)))
+                (* (: b) (* (: a) (: c))))
+            
+            ;; FLOAT ATOMS
+            ((+ (? x (dot not atom?)) (? c atom?))
+                (+ (: c) (: x)))
+            ((* (? x (dot not atom?)) (? c atom?))
+                (* (: c) (: x)))
+            
+            ;; FLATTEN
+            ((+ (+ (? x) (? y)) (? z))
+                (+ (: x) (+ (: y) (: z))))
+            ((* (* (? x) (? y)) (? z))
+                (* (: x) (* (: y) (: z))))
+
+            
+            ;; ===== SIMPLIFY =====
+            
+            ;; Collect into a higher op
+            ((+ (? x) (? x))
+                (* 2 (: x)))
+            ((+ (? x) (+ (? x) (? y)))
+                (+ (* 2 (: x)) (: y)))
+            ((* (? x) (? x))
+                (^ (: x) 2))
+            ((* (? x) (* (? x) (? y)))
+                (* (^ (: x) 2) (: y)))
+            ((+ (? x) (* (? c) (? x)))
+                (* (+ (: c) 1) (: x)))
+            ((* (? x) (^ (? x) (? n)))
+                (^ (: x) (+ (: n) 1)))
+            ((* (^ (? x) (? y)) (^ (? x) (? z))) ;; a^b * a^c = a^(a + c)
+                (^ (: x) (+ (: y) (: z))))
+            
+            ; DISTRIBUTE
+            ((* (? c) (+ (? a) (? b)))
+                (+ (* (: c) (: a)) (* (: c) (: b))))
+            
+            ;; (a^b)^c is a^(b * c)
+            ((^ (^ (? x) (? y)) (? z)) 
+                (^ (: x) (* (: y) (: z))))
         )
     )
 )
 
-(simplify 
-    '(- (* (- 2) (+ x y)))
-)
+; YES im a sicp simp
+(define sicp-simp
+    (recursive-match
+        '(
+            ( (+ (? c1 number?) (? c1 number?))                       (: (+ c1 c2))                                   )
+            ( (* (? c1 number?) (? c1 number?))                       (: (* c1 c2))                                   )
+            ( (+ (? e) (? c number?))                                 (+ (: c) (: e))                                 )
+            ( (* (? e) (? c number?))                                 (* (: c) (: e))                                 )
+            ( (+ 0 (? e))                                             (: e)                                           )
+            ( (* 1 (? e))                                             (: e)                                           )
+            ( (* 0 (? e))                                             0                                               )
+            ( (* (? c1 number?) (* (? c2 number?) (? e )))            (* (: (* c1 c2)) (: e))                         )
+            ( (* (?  e1) (* (? c number? ) (? e2)))                   (* (: c ) (* (: e1) (: e2)))                    )
+            ( (* (* (? e1) (? e2)) (? e3))                            (* (: e1) (* (: e2) (: e3)))                    )
+            ( (+ (? c1 number?) (+ (? c2 number?) (? e )))            (+ (: (+ c1 c2)) (: e))                         )
+            ( (+ (?  e1) (+ (? c number? ) (? e2)))                   (+ (: c ) (+ (: e1) (: e2)))                    )
+            ( (+ (+ (? e1) (? e2)) (? e3))                            (+ (: e1) (+ (: e2) (: e3)))                    )
+            ( (+ (* (? c1 number?) (? e)) (* (? c2 number?) (? e)))   (* (: (+ c1 c2)) (: e))                         )
+            ( (* (? e1) (+ (? e2) (? e3)))                            (+ (* (: e1) (: e2)) (* (: e1) (: e3)))         ))))
+
+(define sicp-diff 
+    (recursive-match
+        '(
+            ( (dd (? c number?) (? v))              0                                                                 )
+            ( (dd (? v symbol?) (? v))              1                                                                 )
+            ( (dd (? u symbol?) (? v))              0                                                                 )
+            ( (dd (+ (? x1) (? x2)) (? v))          (+ (dd (: x1) (: v)) (dd (: x2) (: v)))                           )
+            ( (dd (* (? x1) (? x2)) (? v))          (+ (* (: x1) (dd (: x2) (: v))) (* (dd (: x1) (: v)) (: x2)))     )
+            ( (dd (^ (? x) (? n number?)) (? v))    (* (* (: n) (+ (: x) (: (- n 1)))) (dd (: x) (: v)))              ))))
+
+(sicp-simp (sicp-diff '(dd (+ (* 2 x) y) x)))
+
+;; OKAY i give up.
+;; rule rewriting system is not naturally fit for simplification because its not all local rewrites. 
+;; For example, in (+ x (+ y x)) it cant look past y to realize its (+ (* 2 x) y)
+;; rn i dont feel like implementing guards and grouping like variables together and all that shit.
+;; needless to say (- x) will still not be grouped correctly. holy fuck.

@@ -98,7 +98,7 @@
 
 ;; x = 5 to 10
 ;; x + x = 2 * x =  -10 to -5
-(define intervals (with A (make-interval 8 12) nil))
+;; (define intervals (with A (make-interval 8 12) nil))
 (define (add-interval-variables a-name b-name)
     (add-interval (lookup a-name intervals) (lookup a-name intervals)))
 

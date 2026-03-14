@@ -1,0 +1,12 @@
+     18 Double average detected!
+      6 Double cont-frac detected!
+     25 Double golden-ratio-generate detected!
+      2 Double identity detected!
+      6 Double integral detected!
+     18 Double map detected!
+      1 Double mcar detected!
+      1 Double mcdr detected!
+      1 Double mcons detected!
+      1 Double mult-complex detected!
+      2 Double sine detected!
+     18 Double sqrt detected!
