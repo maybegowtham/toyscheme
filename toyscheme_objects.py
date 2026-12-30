@@ -1,7 +1,8 @@
 from inspect import signature, Parameter
 from math import floor, ceil
-from functools import partial
+from functools import reduce, partial
 from decimal import Decimal, getcontext
+import operator
 
 class SchemeFunction:
     def __call__(self, interpreter, *args):
@@ -9,24 +10,50 @@ class SchemeFunction:
     def arity(self):
         raise NotImplementedError()
 
-class SchemeLambda(SchemeFunction):
-    def __init__(self, locals, wildcards, values, body):
-        if not isinstance(wildcards, list):
-            raise Exception("wildcards should be a list")
-        self.wildcards = wildcards
-        self.values = values
+class Rule:
+    def __init__(self, locals, patterns, body):
+        self.patterns = patterns
         self.body = body
-        self.locals = locals    
+
+def curry_rule(interpreter, rule, arg):
+    if rule.patterns == []:
+        return interpreter.evaluate(rule.locals, rule.body)
+    bindings = interpreter.deconstruct(rule.locals, rule.patterns[0], arg)
+    if bindings == None:
+        return None
+    return Rule(rule.locals | bindings, rule.patterns[1:], rule.body)
+
+class SchemeLambda(SchemeFunction):
+    def __init__(self, locals, partial_arguments, rules):
+        self.locals = locals
+        self.partial_arguments = partial_arguments
+        self.rules = rules
     def arity(self):
-        return len(self.wildcards) - len(self.values)
+        return len(self.rules[0][0])
+    def with_rule(self, patterns, body):
+        if self.rules and len(patterns) != self.arity():
+            raise ValueError('Arity mismatch')
+        return SchemeLambda(self.locals, self.partial_arguments, self.rules + [[patterns, body]])
+    def curry(arg):
+        return SchemeLambda(self.locals, self.partial_arguments + [args],
+            [[patterns[1:], body] for patterns, body in self.rules if interpreter.deconstruct(self.locals, patterns[0], arg) != None]
+        )
     def __call__(self, interpreter, *args):
-        if len(args) < self.arity(): # curry
-            return SchemeLambda(self.locals, self.wildcards, self.values + args, self.body)
-        if self.arity() < len(args): # re-apply
-            exact_arguments = args[:self.arity()]
-            excess_arguments = args[self.arity():]
-            return self(interpreter, *exact_arguments)(interpreter, *excess_arguments)
-        return interpreter.evaluate(self.locals | dict(zip(self.wildcards, self.values + args)), self.body)
+        args_needed = 0 < self.arity()
+        if args and args_needed:
+            return self.curry(args[0])(interpreter, *args[1:])
+        if args_needed and not args:
+            return self
+        if not args_needed and args:
+            return self(interpreter)(interpreter, *args)
+        # for patterns, body in self.rules:
+        #     bindings = [interpreter.deconstruct(self.locals, pattern, arg) for pattern, arg in zip(patterns, self.partial_arguments)]
+        #     if all(binding != None for binding in bindings):
+        #         return interpreter.evaluate(self.locals | reduce(operator.or_, bindings), body)
+        for patterns, body in self.rules:
+            if patterns == []:
+                return interpreter.evaluate(self.locals | reduce(operator.or_, bindings), body)
+        return schemeNil
     def __repr__(self):
         return f'#<{self.arity()}-ary lambda>'
 

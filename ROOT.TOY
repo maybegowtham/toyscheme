@@ -2,14 +2,14 @@
 (load FUNCTIONS.TOY)
 
 
-(define (sqrt x)
-    (solve (lambda (y) (- (* y y) x)) 0))
+;; (define (sqrt x)
+;;     (solve (lambda (y) (- (* y y) x)) 0))
 
-(define (sqrt x)
-    (fixed-point (average-damp (lambda (y) (/ x y))) 1))
+;; (define (sqrt x)
+;;     (fixed-point (average-damp (lambda (y) (/ x y))) 1))
 
-(define (sqrt x)
-    (newton-raphson (lambda (y) (- (* y y) x)) 1))
+;; (define (sqrt x)
+;;     (newton-raphson (lambda (y) (- (* y y) x)) 1))
 
 (define (sqrt x)
     (define (improve guess)

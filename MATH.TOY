@@ -29,10 +29,10 @@
     (if (< x y) x y))
 
 (define (factorial n)
-    (define (factorial x)
-            (if (zero? x)
-                1
-                (* x (factorial (decr x)))))
+    ;; (define (factorial x)
+    ;;         (if (zero? x)
+    ;;             1
+    ;;             (* x (factorial (decr x)))))
     (define (factorial n result)
         (if (zero? n)
             result

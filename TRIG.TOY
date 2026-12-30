@@ -1,14 +1,14 @@
 (load MATH.TOY)
 (load NUMERIC.TOY)
 
-(define (sine x)
-    (define (sine-term i)
-        (*
-            (if (odd? i) -1 +1)
-            (/
-                (^ x (double i))
-                (factorial (double i)))))
-    (sum-range sine-term 0 incr 64))
+;; (define (sine x)
+;;     (define (sine-term i)
+;;         (*
+;;             (if (odd? i) -1 +1)
+;;             (/
+;;                 (^ x (double i))
+;;                 (factorial (double i)))))
+;;     (sum-range sine-term 0 incr 64))
 
 (define (sine x)
     (define epsilon 0.0001)

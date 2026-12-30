@@ -39,6 +39,7 @@ from music import begin_music, play_sine_wave, end_music
 # implement eval apply
 # an APL-ish unified interface for lists, sets, maps, image, audio, etc...
 # make input function read like the interpreter prompt
+# boolean simplifier
 
 # ToyScheme TODO
 # understanding linear algebra (vectors and matrices)
@@ -200,11 +201,6 @@ class Scheme:
                         ignored(character(']')))),
                     flat(sequence(
                         tag('quote'),
-                        ignored(character('{')),
-                        zeroOrMany(sexp),
-                        ignored(character('}')))),
-                    flat(sequence(
-                        tag('quote'),
                         ignored(character('\'')),
                         sequence(sexp))),
                     flat(sequence(
@@ -257,7 +253,6 @@ class Scheme:
                     traced_evaluator.depth -= 1
                     return result
         return traced_evaluator
-
     @trace
     @preserve_last_expression
     def evaluate(interpreter, locals, ast, topLevel=False):
@@ -339,14 +334,19 @@ class Scheme:
                 return schemeNil
             case ['let', [*name_values], *body]:
                 return interpreter.evaluate(locals | dict([(name, interpreter.evaluate(locals, value)) for name, value in name_values]), ['begin', *body])
-            case ['lambda', [*wildcards], *body]: return SchemeLambda(locals, wildcards, (), ['begin', *body]) # locals, wildcards, values, body
-            case ['define', [function_name, *wildcards], *body]:
-                if function_name in (interpreter.globals if topLevel else locals):
-                    print(f"Double {function_name} detected!")
-                    return schemeNil
-                    # raise SyntaxError(f"Double {function_name} detected!")
-                (interpreter.globals if topLevel else locals)[function_name] = SchemeLambda(locals, wildcards, (), ['begin', *body])
-                return SchemeLambda(locals, wildcards, (), ['begin', *body])
+            case ['lambda', *rules]: # [1 2 3 4 5 6] -> [[1 2] [3 4] [5 6]]
+                def chunk2(things):
+                    if not things:
+                        return things
+                    return [things[:2]] + chunk2(things[2:])
+                return SchemeLambda(len(rules[0]), locals, [], chunk2(rules))
+            case ['define', [function_name, *patterns], *body]:
+                scope = (interpreter.globals if topLevel else locals)
+                if function_name in scope:
+                    scope[function_name] = scope[function_name].with_rule(patterns, ['begin', *body])
+                else:
+                    scope[function_name] = SchemeLambda(locals, [], [[patterns, ['begin', *body]]])
+                return scope[function_name]
             case ['define', name, value]:
                 if name in (interpreter.globals if topLevel else locals):
                     print(f"Double {name} detected!")
@@ -354,13 +354,6 @@ class Scheme:
                 evaluated_value = interpreter.evaluate(locals, value)
                 (interpreter.globals if topLevel else locals)[name] = evaluated_value
                 return evaluated_value
-            # case ['set', name, value]:
-            #     evaluated_value = interpreter.evaluate(locals, value)
-            #     evaluated_name = interpreter.evaluate(locals, name)
-            #     (interpreter.globals if topLevel else locals)[evaluated_name] = evaluated_value
-            #     return evaluated_value
-            # case ['extract', pattern, expr]:
-            #     return interpreter.extract(locals, pattern, interpreter.evaluate(locals, expr))
             case ['eval', code]:
                 def listify(xs):
                     match xs:
@@ -376,7 +369,7 @@ class Scheme:
                 else:
                     raise SyntaxError(f"Cant apply something thats not a function")
         raise SyntaxError(f'Unknown Expression: {ast}')
-    
+
     def deconstruct(interpreter, locals, pattern, expression):
         match pattern:
             case name if isinstance(name, str):
@@ -401,7 +394,7 @@ class Scheme:
                 lambda x: ['begin', *x],
                 partial(interpreter.evaluate, {}, topLevel=True))
         except Exception as e:
-            # raise e
+            raise e
             print(f"\033[31m{e}\033[0m")
             return 'ERROR'
 
@@ -412,5 +405,4 @@ class Scheme:
         interpreter.repl()
 
 if __name__ == '__main__':
-    print(Scheme(0, False).evaluate({}, ['+', SchemeNumber(1), SchemeNumber(2)]))
     Scheme.main(argv[1:])
